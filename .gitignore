@@ -1,0 +1,13 @@
+/target/
+/dev/
+Data/
+TestData/
+*.sqlite*
+*.db
+*.exe
+*.zip
+*.log
+.env*
+/build.ps1
+/.vscode/
+/.idea/
