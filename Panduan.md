@@ -63,8 +63,21 @@ Tekan **Win+R** dan masukkan lokasi lengkap Papan.exe diikuti opsi yang sesuai.
 | Papan.exe --exit | Menutup Papan saat ikon alat sulit dijangkau. |
 | Papan.exe --reset-layout | Mengembalikan letak alat ke sel kosong dan merapikan objek yang tertutup. |
 | Papan.exe --preview | Menjalankan papan dalam jendela biasa jika lapisan desktop tidak tersedia. Tutup instans lain lebih dahulu. Mode ini memakai data yang sama. |
+| Papan.exe --help | Menampilkan daftar opsi di dialog. |
+| Papan.exe --diagnostic | Memakai folder `TestData` terpisah dan menyimpan `error.txt` bila startup gagal. |
+| Papan.exe --diagnostic --dump | Menyimpan tangkapan layar papan (`papan.png`) dan `status.txt` ke folder `TestData`. `--dump` tanpa `--diagnostic` diabaikan agar tangkapan layar tidak ditulis ke data nyata. |
 
 Versi ini ditujukan untuk Windows 10 22H2 pada satu layar utama. Jika Explorer baru dimulai, Papan akan meminta Windows menyiapkan lapisan wallpaper dan menunggu posisi ikon terbaca. Pembukaan setelah Explorer dimulai ulang telah diuji di PC ini. Jika resolusi layar berubah dan Papan berhenti, jalankan kembali Papan.exe. Pengujian belum mencakup login ulang, banyak monitor atau perubahan Explorer saat Papan sedang dipakai.
+
+## Checklist pengujian multi-monitor dan Windows 11
+
+- [ ] Windows 11 24H2, satu monitor: jalankan, gambar, simpan, tutup, buka kembali.
+- [ ] Dua monitor: papan hanya tampil pada monitor utama; ubah monitor utama lalu jalankan ulang.
+- [ ] Ubah resolusi saat Papan berjalan: papan berhenti dengan pesan, tidak crash.
+- [ ] Login ulang Windows: ikon alat muncul kembali, data utuh.
+- [ ] Restart Explorer saat Papan berjalan: papan meminta lapisan desktop dan pulih.
+- [ ] Pindahkan jendela ke monitor kedua dan kembali: posisi objek tidak hilang.
+- [ ] Periksa `Data\papan.sqlite3` dan `Data\backups` setelah setiap skenario.
 
 Catatan dibatasi 54 karakter per baris dan tugas 46 karakter. Gunakan Shift+Enter atau objek baru untuk teks panjang. Batas impor berkas adalah 24 MB dan 32 megapiksel. Batas gambar dari clipboard adalah 10 megapiksel. Pratinjau gambar diperkecil hingga maksimum 1.400 × 1.000 piksel.
 

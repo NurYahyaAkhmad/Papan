@@ -20,7 +20,7 @@ fn resource_object(ico: &[u8]) -> Vec<u8> {
     // In RT_GROUP_ICON the file offsets become 16-bit RT_ICON resource IDs.
     let mut group = ico[..6].to_vec();
     let mut images = Vec::new();
-    for (i, entry) in ico[6..6 + 16 * n].chunks_exact(16).enumerate() {
+    for (i, entry) in ico[6..6 + 16 * n].as_chunks::<16>().0.iter().enumerate() {
         group.extend_from_slice(&entry[..12]);
         group.extend_from_slice(&(i as u16 + 1).to_le_bytes());
         let start = get32(entry, 12);

@@ -1,0 +1,21 @@
+name: Permintaan fitur
+description: Usulkan perubahan yang bisa diuji dan didokumentasikan.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah yang ingin dipecahkan
+      description: Apa yang sulit atau tidak mungkin dilakukan sekarang.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Usulan
+      description: Perilaku yang diharapkan, termasuk batasan Windows atau data.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif yang sudah dipertimbangkan

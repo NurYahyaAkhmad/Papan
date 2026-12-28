@@ -6,8 +6,8 @@ Whiteboard interaktif untuk desktop Windows. Catat ide, gambar dengan kuas, dan 
 
 ## Mulai
 
-1. Unduh **Papan-v0.3.0-windows-x64.zip** dari [Releases](https://github.com/NurYahyaAkhmad/Papan/releases).
-2. Ekstrak ke folder yang bisa ditulis, lalu jalankan **Papan.exe**.
+1. Unduh **Papan.exe** dari [Releases](https://github.com/NurYahyaAkhmad/Papan/releases) atau rilis ZIP yang menyertainya.
+2. Simpan ke folder yang bisa ditulis, lalu jalankan **Papan.exe**.
 3. Tekan **Win+D**. Gunakan **Teks** untuk mencatat atau **Kuas** untuk menggambar. Klik kanan ikon Papan untuk menambah gambar, membuat daftar, atau mengganti latar.
 
 Seret dari desktop kosong untuk memilih beberapa objek. Jika ikon Windows ikut terpilih, gunakan **klik kanan objek → Hapus dari Papan**. Tombol Delete saat desktop memiliki fokus berlaku untuk file Windows.
@@ -24,6 +24,14 @@ cargo build --release --locked
 ~~~
 
 Hasil build ada di **target/release/papan.exe**. Salin ke folder aplikasi sebelum menjalankan agar data tetap terpisah dari hasil build. Rilis 0.3.0 diuji dengan toolchain Rust GNU x64 dan Zig untuk kompilasi C.
+
+## Peringatan SmartScreen
+
+Rilis ini belum ditandatangani, sehingga Windows mungkin menampilkan peringatan SmartScreen saat pertama kali menjalankan **Papan.exe**. Klik **Info selengkapnya**, lalu **Jalankan tetap saja**. Verifikasi SHA-256 dari `SHA256SUMS` pada rilis yang sama sebelum menjalankan berkas yang diunduh dari sumber lain.
+
+## Lisensi
+
+MIT. Lihat [LICENSE](LICENSE).
 
 ## Penyimpanan dan batasan
 

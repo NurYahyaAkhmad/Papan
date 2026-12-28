@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release --locked
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".Substring(1)
+          $zip = "Papan-$version-windows-x64.zip"
+          Copy-Item target/release/papan.exe ./Papan.exe
+          Compress-Archive -Path ./Papan.exe -DestinationPath $zip
+          $hashes = @(
+            (Get-FileHash ./Papan.exe -Algorithm SHA256).Hash.ToLower() + " *Papan.exe"
+            (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + " *$zip"
+          )
+          Set-Content -Path SHA256SUMS -Value $hashes -Encoding ascii
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ github.ref_name }}".Substring(1)
+          $zip = "Papan-$version-windows-x64.zip"
+          gh release create "${{ github.ref_name }}" --title "Papan ${{ github.ref_name }}" `
+            --generate-notes `
+            Papan.exe `
+            $zip `
+            SHA256SUMS

@@ -370,7 +370,7 @@ unsafe extern "system" fn wnd(h: HWND, m: u32, wparam: WPARAM, l: LPARAM) -> LRE
                 access(|a| {
                     if a.canvas == h {
                         a.render();
-                        a.surf.blit(dc)
+                        a.surf.blit_rect(dc, ps.rcPaint)
                     }
                 });
             }
@@ -616,7 +616,7 @@ unsafe fn launch(folder: &Path, preview: bool, diag: bool, args: &[String]) -> R
             WM_CLOSE
         } else if has("--reset-layout") {
             RESET
-        } else if has("--dump") {
+        } else if has("--dump") && diag {
             DUMP
         } else {
             HELP
@@ -624,7 +624,7 @@ unsafe fn launch(folder: &Path, preview: bool, diag: bool, args: &[String]) -> R
         PostMessageW(existing, msg, 0, 0);
         return Ok(());
     }
-    if has("--exit") || has("--dump") {
+    if has("--exit") || (has("--dump") && !diag) {
         return Ok(());
     }
     let mutex = CreateMutexW(null(), 0, w!("Local\\PapanWhiteboard_G_01"));
@@ -771,15 +771,22 @@ unsafe fn launch(folder: &Path, preview: bool, diag: bool, args: &[String]) -> R
     CloseHandle(mutex);
     Ok(())
 }
+const HELP_TEXT: &str = "Papan 0.3.0 - whiteboard desktop Windows.\n\nOpsi:\n  --preview         Buka papan dalam jendela biasa (tanpa lapisan desktop).\n  --exit            Tutup Papan yang sedang berjalan.\n  --reset-layout    Pulihkan posisi ikon alat dan rapikan objek yang tertutup.\n  --diagnostic      Gunakan folder TestData dan simpan diagnostik saat startup gagal.\n  --dump            Hanya bersama --diagnostic: simpan tangkapan layar papan ke folder TestData.\n  --help            Tampilkan bantuan ini.\n";
 fn main() {
-    let args = std::env::args().collect::<Vec<_>>();
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        unsafe { show_message(HELP_TEXT) };
+        return;
+    }
     let preview = args.iter().any(|a| a == "--preview");
     let diag = args.iter().any(|a| a == "--diagnostic");
-    let base = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
+    let Some(base) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    else {
+        unsafe { show_message("Tidak dapat menentukan lokasi Papan.exe.") };
+        return;
+    };
     let dir = base.join(if diag { "TestData" } else { "Data" });
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

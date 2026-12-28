@@ -71,7 +71,54 @@ impl Store {
             [json],
         )
         .map_err(error)?;
-        tx.commit().map_err(error)
+        tx.commit().map_err(error)?;
+        // Cleanup is best-effort: the board is already saved.
+        if let Err(e) = self.prune_orphan_images(json) {
+            eprintln!("Papan gagal membersihkan gambar yatim. {e}");
+        }
+        Ok(())
+    }
+
+    fn prune_orphan_images(&mut self, current: &str) -> Result<(), String> {
+        // Keep images referenced by either revision so undo and restore still work.
+        let mut used = Vec::new();
+        collect_image_ids(current, &mut used);
+        if let Ok(Some(prev)) = self.load_slot(1) {
+            collect_image_ids(&prev, &mut used);
+        }
+        let mut stmt = self.db.prepare("SELECT id FROM images").map_err(error)?;
+        let rows = stmt.query_map([], |r| r.get::<_, i64>(0)).map_err(error)?;
+        let mut orphan = Vec::new();
+        for row in rows {
+            let id = row.map_err(error)?;
+            if !used.contains(&id) {
+                orphan.push(id);
+            }
+        }
+        drop(stmt);
+        if orphan.is_empty() {
+            return Ok(());
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(error)?;
+        for id in &orphan {
+            tx.execute("DELETE FROM images WHERE id = ?1", [id])
+                .map_err(error)?;
+        }
+        tx.commit().map_err(error)?;
+        self.db.execute_batch("VACUUM").map_err(error)?;
+        Ok(())
+    }
+
+    fn load_slot(&self, slot: i32) -> Result<Option<String>, String> {
+        self.db
+            .query_row("SELECT json FROM board WHERE slot = ?1", [slot], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(error)
     }
 
     pub fn put_image(&self, bytes: &[u8]) -> Result<i64, String> {
@@ -85,6 +132,19 @@ impl Store {
         self.db
             .query_row("SELECT bytes FROM images WHERE id = ?1", [id], |r| r.get(0))
             .map_err(error)
+    }
+}
+
+fn collect_image_ids(json: &str, out: &mut Vec<i64>) {
+    // Photo items store their image as `"id":<n>` in the serialized board.
+    let mut rest = json;
+    while let Some(pos) = rest.find("\"id\":") {
+        rest = &rest[pos + 5..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(id) = digits.parse::<i64>() {
+            out.push(id);
+        }
+        rest = &rest[digits.len()..];
     }
 }
 
@@ -189,9 +249,12 @@ mod tests {
         let test = Fixture::new();
         let mut store = Store::open(&test.0).unwrap();
         assert_eq!(store.load().unwrap(), None);
-        let id = store.put_image(&[0, 254, 128, 1]).unwrap();
-        let json = r#"{"teks":"☑ Selayar 360°"}"#;
+        // Save the empty revision first so prune cannot drop the image yet.
         store.save("{}").unwrap();
+        let id = store.put_image(&[0, 254, 128, 1]).unwrap();
+        // Reference the image so prune keeps it; the JSON shape is only a marker.
+        let json = format!(r#"{{"teks":"☑ Selayar 360°","id":{id}}}"#);
+        let json = json.as_str();
         store.save(json).unwrap();
         store.save(json).unwrap();
         drop(store);
@@ -204,6 +267,22 @@ mod tests {
             .query_row("SELECT json FROM board WHERE slot = 1", [], |r| r.get(0))
             .unwrap();
         assert_eq!(prev, "{}");
+    }
+
+    #[test]
+    fn prune_keeps_referenced_images_and_drops_orphans() {
+        let test = Fixture::new();
+        let mut store = Store::open(&test.0).unwrap();
+        let kept = store.put_image(&[1, 2, 3]).unwrap();
+        let orphan = store.put_image(&[4, 5, 6]).unwrap();
+        // Photo with id `kept`; `orphan` is referenced by neither revision.
+        store
+            .save(&format!(
+                r#"{{"items":[{{"k":{{"Photo":{{"id":{kept}}}}}}}]}}"#
+            ))
+            .unwrap();
+        assert_eq!(store.image(kept).unwrap(), [1, 2, 3]);
+        assert!(store.image(orphan).is_err());
     }
 
     #[test]
@@ -234,7 +313,8 @@ mod tests {
         let backups = test.0.join("backups");
         let mut store = Store::open(&test.0).unwrap();
         let id = store.put_image(&[9, 0, 7]).unwrap();
-        store.save("[1]").unwrap();
+        // Reference the image so prune keeps it through the snapshot cycle.
+        store.save(&format!(r#"{{"id":{id}}}"#)).unwrap();
         drop(store);
         fs::create_dir(&backups).unwrap();
         for day in 1..=3 {
@@ -258,7 +338,10 @@ mod tests {
         let snap = Store {
             db: Connection::open(files.last().unwrap()).unwrap(),
         };
-        assert_eq!(snap.load().unwrap().as_deref(), Some("[1]"));
+        assert_eq!(
+            snap.load().unwrap().as_deref(),
+            Some(format!(r#"{{"id":{id}}}"#).as_str())
+        );
         assert_eq!(snap.image(id).unwrap(), [9, 0, 7]);
     }
 
