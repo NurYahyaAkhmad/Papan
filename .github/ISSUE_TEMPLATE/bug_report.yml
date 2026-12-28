@@ -1,0 +1,40 @@
+name: Laporan bug
+description: Laporkan perilaku yang salah atau tidak sesuai Panduan.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Jangan sertakan isi `Data/` atau tangkapan layar yang memuat data pribadi.
+  - type: textarea
+    id: expected
+    attributes:
+      label: Yang diharapkan
+      description: Apa yang seharusnya terjadi.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Yang terjadi
+      description: Apa yang benar-benar terjadi, termasuk pesan error.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah untuk mereproduksi
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versi Windows dan resolusi
+      placeholder: Windows 10 22H2, 1920x1080, satu monitor
+    validations:
+      required: true
+  - type: checkboxes
+    id: tried
+    attributes:
+      options:
+        - label: Sudah mencoba `--preview`
+        - label: Sudah mencoba `--reset-layout`
