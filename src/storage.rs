@@ -79,6 +79,48 @@ impl Store {
         Ok(())
     }
 
+    fn prune_orphan_images(&mut self, current: &str) -> Result<(), String> {
+        // Keep images referenced by either revision so undo and restore still work.
+        let mut used = Vec::new();
+        collect_image_ids(current, &mut used);
+        if let Ok(Some(prev)) = self.load_slot(1) {
+            collect_image_ids(&prev, &mut used);
+        }
+        let mut stmt = self.db.prepare("SELECT id FROM images").map_err(error)?;
+        let rows = stmt.query_map([], |r| r.get::<_, i64>(0)).map_err(error)?;
+        let mut orphan = Vec::new();
+        for row in rows {
+            let id = row.map_err(error)?;
+            if !used.contains(&id) {
+                orphan.push(id);
+            }
+        }
+        drop(stmt);
+        if orphan.is_empty() {
+            return Ok(());
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(error)?;
+        for id in &orphan {
+            tx.execute("DELETE FROM images WHERE id = ?1", [id])
+                .map_err(error)?;
+        }
+        tx.commit().map_err(error)?;
+        self.db.execute_batch("VACUUM").map_err(error)?;
+        Ok(())
+    }
+
+    fn load_slot(&self, slot: i32) -> Result<Option<String>, String> {
+        self.db
+            .query_row("SELECT json FROM board WHERE slot = ?1", [slot], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(error)
+    }
+
     pub fn put_image(&self, bytes: &[u8]) -> Result<i64, String> {
         self.db
             .execute("INSERT INTO images(bytes) VALUES(?1)", [bytes])
@@ -225,6 +267,22 @@ mod tests {
             .query_row("SELECT json FROM board WHERE slot = 1", [], |r| r.get(0))
             .unwrap();
         assert_eq!(prev, "{}");
+    }
+
+    #[test]
+    fn prune_keeps_referenced_images_and_drops_orphans() {
+        let test = Fixture::new();
+        let mut store = Store::open(&test.0).unwrap();
+        let kept = store.put_image(&[1, 2, 3]).unwrap();
+        let orphan = store.put_image(&[4, 5, 6]).unwrap();
+        // Photo with id `kept`; `orphan` is referenced by neither revision.
+        store
+            .save(&format!(
+                r#"{{"items":[{{"k":{{"Photo":{{"id":{kept}}}}}}}]}}"#
+            ))
+            .unwrap();
+        assert_eq!(store.image(kept).unwrap(), [1, 2, 3]);
+        assert!(store.image(orphan).is_err());
     }
 
     #[test]

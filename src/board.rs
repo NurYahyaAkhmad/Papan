@@ -863,10 +863,12 @@ impl Ui {
                     a.clamp(self.work)
                 }
             }
-            Hit::Canvas if self.brush => {
-                if self.work.has(p) && near(*self.trail.last().unwrap_or(&p), p) >= 4 {
-                    self.trail.push(p)
-                }
+            Hit::Canvas
+                if self.brush
+                    && self.work.has(p)
+                    && near(*self.trail.last().unwrap_or(&p), p) >= 4 =>
+            {
+                self.trail.push(p)
             }
             _ => {}
         }
