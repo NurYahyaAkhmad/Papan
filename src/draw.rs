@@ -11,6 +11,7 @@ fn outline(s: &mut Surface, R(x, y, w, h): R, c: u32) {
         s.rect(a, b, dx, dy, 0, c, 200)
     }
 }
+#[allow(clippy::too_many_arguments)]
 fn label(
     s: &mut Surface,
     t: &str,

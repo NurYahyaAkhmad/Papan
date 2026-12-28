@@ -435,17 +435,14 @@ impl Ui {
         let w = 6 * SWATCH;
         let mut r = R(l + (sw - w) / 2, t + sh - 46, w, 34);
         // Stay on the center line. Move just above any overlapping icon.
-        loop {
-            let Some(y) = self
-                .blocked
-                .iter()
-                .chain(&self.tools)
-                .filter(|cell| cell.overlaps(r))
-                .map(|cell| cell.1)
-                .min()
-            else {
-                break;
-            };
+        while let Some(y) = self
+            .blocked
+            .iter()
+            .chain(&self.tools)
+            .filter(|cell| cell.overlaps(r))
+            .map(|cell| cell.1)
+            .min()
+        {
             if y - 40 < t {
                 break;
             }

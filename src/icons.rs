@@ -112,7 +112,8 @@ impl Drop for Com {
 
 /// Returns cell width, cell height and the icon origins in folder view coordinates.
 /// A partial read is unsafe for hit-testing, so discard the entire sample on failure.
-pub fn read() -> Option<(i32, i32, Vec<(i32, i32)>)> {
+pub type IconOrigins = (i32, i32, Vec<(i32, i32)>);
+pub fn read() -> Option<IconOrigins> {
     const CLSCTX_LOCAL_SERVER: u32 = 4;
     const SWC_DESKTOP: i32 = 8;
     const SWFO_NEEDDISPATCH: i32 = 1;

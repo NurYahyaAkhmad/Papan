@@ -33,8 +33,10 @@ fn pixmap(img: &image::RgbaImage) -> Pixmap {
     let mut p = Pixmap::new(img.width(), img.height()).unwrap();
     for (a, b) in img
         .as_raw()
-        .chunks_exact(4)
-        .zip(p.data_mut().chunks_exact_mut(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(p.data_mut().as_chunks_mut::<4>().0.iter_mut())
     {
         for j in 0..3 {
             b[j] = (a[2 - j] as u16 * a[3] as u16 / 255) as u8
@@ -78,7 +80,7 @@ impl Surface {
             image::imageops::resize(&src, w as _, h as _, image::imageops::FilterType::Triangle)
         }
         .into_raw();
-        for a in bg.chunks_exact_mut(4) {
+        for a in bg.as_chunks_mut::<4>().0.iter_mut() {
             a.swap(0, 2);
             a[3] = 255
         }
@@ -149,7 +151,7 @@ impl Surface {
             } else if self.windows_bg.is_none() && PaintDesktop(self.dc) != 0 {
                 GdiFlush();
                 let data = std::slice::from_raw_parts_mut(self.bits, self.bg.len());
-                for p in data.chunks_exact_mut(4) {
+                for p in data.as_chunks_mut::<4>().0.iter_mut() {
                     p[3] = 255;
                 }
                 self.windows_bg = Some(data.to_vec());
@@ -170,6 +172,7 @@ impl Surface {
             }
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, c: u32, a: u8) {
         if w <= 0 || h <= 0 {
             return;
@@ -242,6 +245,7 @@ impl Surface {
             dim.cx
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn text(
         &mut self,
         s: &str,
@@ -381,14 +385,16 @@ impl Surface {
             self.rect(x - d, y - d + 4, w + 2 * d, h + 2 * d, 20 + d, 0x12365a, 4)
         }
         if let Some(p) = rounded(x, y, w, h, 18) {
-            let mut pat = Paint::default();
-            pat.shader = tiny_skia::Pattern::new(
-                small.as_ref(),
-                tiny_skia::SpreadMode::Pad,
-                FilterQuality::Bilinear,
-                1.,
-                Transform::from_scale(5., 5.).post_translate((x - 30) as _, (y - 30) as _),
-            );
+            let pat = Paint {
+                shader: tiny_skia::Pattern::new(
+                    small.as_ref(),
+                    tiny_skia::SpreadMode::Pad,
+                    FilterQuality::Bilinear,
+                    1.,
+                    Transform::from_scale(5., 5.).post_translate((x - 30) as _, (y - 30) as _),
+                ),
+                ..Default::default()
+            };
             self.canvas()
                 .fill_path(&p, &pat, FillRule::Winding, Transform::identity(), None);
             self.rect(x, y, w, h, 18, 0xffffff, 160);
@@ -409,9 +415,20 @@ impl Surface {
             BitBlt(dc, 0, 0, self.w, self.h, self.dc, 0, 0, SRCCOPY);
         }
     }
+    pub fn blit_rect(&self, dc: HDC, r: RECT) {
+        let x = r.left.clamp(0, self.w);
+        let y = r.top.clamp(0, self.h);
+        let w = (r.right - r.left).clamp(0, self.w - x);
+        let h = (r.bottom - r.top).clamp(0, self.h - y);
+        if w > 0 && h > 0 {
+            unsafe {
+                BitBlt(dc, x, y, w, h, self.dc, x, y, SRCCOPY);
+            }
+        }
+    }
     pub fn dump(&mut self, path: &std::path::Path) {
         let mut data = self.canvas().data_mut().to_vec();
-        for px in data.chunks_exact_mut(4) {
+        for px in data.as_chunks_mut::<4>().0.iter_mut() {
             px.swap(0, 2);
             px[3] = 255
         }
