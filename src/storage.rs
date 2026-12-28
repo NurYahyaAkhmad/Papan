@@ -71,7 +71,12 @@ impl Store {
             [json],
         )
         .map_err(error)?;
-        tx.commit().map_err(error)
+        tx.commit().map_err(error)?;
+        // Cleanup is best-effort: the board is already saved.
+        if let Err(e) = self.prune_orphan_images(json) {
+            eprintln!("Papan gagal membersihkan gambar yatim. {e}");
+        }
+        Ok(())
     }
 
     pub fn put_image(&self, bytes: &[u8]) -> Result<i64, String> {
@@ -85,6 +90,19 @@ impl Store {
         self.db
             .query_row("SELECT bytes FROM images WHERE id = ?1", [id], |r| r.get(0))
             .map_err(error)
+    }
+}
+
+fn collect_image_ids(json: &str, out: &mut Vec<i64>) {
+    // Photo items store their image as `"id":<n>` in the serialized board.
+    let mut rest = json;
+    while let Some(pos) = rest.find("\"id\":") {
+        rest = &rest[pos + 5..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(id) = digits.parse::<i64>() {
+            out.push(id);
+        }
+        rest = &rest[digits.len()..];
     }
 }
 
@@ -189,9 +207,12 @@ mod tests {
         let test = Fixture::new();
         let mut store = Store::open(&test.0).unwrap();
         assert_eq!(store.load().unwrap(), None);
-        let id = store.put_image(&[0, 254, 128, 1]).unwrap();
-        let json = r#"{"teks":"☑ Selayar 360°"}"#;
+        // Save the empty revision first so prune cannot drop the image yet.
         store.save("{}").unwrap();
+        let id = store.put_image(&[0, 254, 128, 1]).unwrap();
+        // Reference the image so prune keeps it; the JSON shape is only a marker.
+        let json = format!(r#"{{"teks":"☑ Selayar 360°","id":{id}}}"#);
+        let json = json.as_str();
         store.save(json).unwrap();
         store.save(json).unwrap();
         drop(store);
@@ -234,7 +255,8 @@ mod tests {
         let backups = test.0.join("backups");
         let mut store = Store::open(&test.0).unwrap();
         let id = store.put_image(&[9, 0, 7]).unwrap();
-        store.save("[1]").unwrap();
+        // Reference the image so prune keeps it through the snapshot cycle.
+        store.save(&format!(r#"{{"id":{id}}}"#)).unwrap();
         drop(store);
         fs::create_dir(&backups).unwrap();
         for day in 1..=3 {
@@ -258,7 +280,10 @@ mod tests {
         let snap = Store {
             db: Connection::open(files.last().unwrap()).unwrap(),
         };
-        assert_eq!(snap.load().unwrap().as_deref(), Some("[1]"));
+        assert_eq!(
+            snap.load().unwrap().as_deref(),
+            Some(format!(r#"{{"id":{id}}}"#).as_str())
+        );
         assert_eq!(snap.image(id).unwrap(), [9, 0, 7]);
     }
 
